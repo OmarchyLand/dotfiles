@@ -31,6 +31,11 @@ real, and reports conflicts without stopping):
   (on/off, Amplitude region, user id, upload interval). The Amplitude API key is a secret and
   stays out of this public repo: it goes in `~/.config/jdf/amplitude.key`, a real file beside the
   link (`install.sh` keeps `~/.config/jdf` a real directory, and `.gitignore` covers the key).
+- `claude` — Claude Code's `~/.claude/settings.json` (model, hooks, plugins, auto mode) and
+  `statusline.sh` (model, session cost, and today's/this month's spend on the current API
+  key). Only these files are linked: `~/.claude` stays a real directory because it also holds
+  credentials, history and transcripts. `~/.claude.json`, `themes/omarchy.json` (rewritten by
+  `omarchy-theme-set-claude`) and `skills/` (AWS hook and Omarchy symlinks) stay out.
 - `hypr` — Hyprland `bindings.lua` and `looknfeel.lua` (the rest of `~/.config/hypr` stays
   Omarchy-managed). `looknfeel.lua` drops gaps and gives only the focused window a 1px border
   and a soft glow, both in the active theme's `accent` read from `colors.toml` (theme switches

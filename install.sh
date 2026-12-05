@@ -36,6 +36,8 @@ fi
 #   nvim/lua/plugins  — Omarchy drops its theme.lua symlink in here
 #   omarchy/themes    — themes from `omarchy theme install` stay out of the repo
 #   omarchy/plugins   — plugins from `omarchy plugin add` stay out of the repo
+#   .claude           — Claude Code keeps credentials, history and transcripts
+#                       here; only settings.json and statusline.sh are linked
 #   jdf               — amplitude.key (a secret) sits beside the stowed
 #                       usage.toml and must never land in this public repo
 # Do NOT add ~/.config/ghostty here. It has to stay one folded symlink, because
@@ -47,6 +49,7 @@ keep_real=(
   "$HOME/.config/omarchy/themes"
   "$HOME/.config/omarchy/plugins"
   "$HOME/.config/jdf"
+  "$HOME/.claude"
 )
 ((${#dry[@]})) || mkdir -p "${keep_real[@]}"
 

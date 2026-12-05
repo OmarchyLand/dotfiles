@@ -1,0 +1,75 @@
+{
+  "model": "opus",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "aws agent-toolkit update-skill --hook --agent claude-code --no-cli-auto-prompt || true",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "~/.claude/statusline.sh",
+    "padding": 0
+  },
+  "enabledPlugins": {
+    "rust-analyzer-lsp@claude-plugins-official": true
+  },
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "autoCompactWindow": "auto"
+    },
+    "claude-fable-5-2": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-sonnet-5-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-haiku-5-5": {
+      "autoCompactWindow": 1000000
+    }
+  },
+  "theme": "auto",
+  "autoMode": {
+    "environment": [
+      "### Org-wide",
+      "**Organization**: JarrodFolinoFC — personal monorepo for jarrodfolino.com (GitHub org/user: JarrodFolinoFC); two AWS accounts, `jarrodfolino` (478119378221, production, deployed from `main`) and `dev01` (998230060577)",
+      "**Cloud provider(s)**: AWS (ap-southeast-2 primary, us-east-1 for ACM/CDN state) — two accounts, `jarrodfolino` (prod) and `dev01` (dev); GitHub Actions for CI/CD; GHCR (ghcr.io/jarrodfolinofc/ai-agent) for the agent container image",
+      "**Repository visibility**: Private — JarrodFolinoFC/ai (confirmed via gh)",
+      "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
+      "**Secrets management**: SOPS + age for in-repo secrets (.sops.yaml); AWS SSM Parameter Store (value_wo write-only) for runtime secrets, rotated via the `ops-set-parameter.yml` dispatch; GitHub Actions secrets for CI (ANTHROPIC_API_KEY, LINEAR_API_KEY, AGENT_APP_PRIVATE_KEY, NEW_RELIC_LICENSE_KEY, GH_APP_PRIVATE_KEY, AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY, AWS_COST_ACCESS_KEY_ID/AWS_COST_ACCESS_SECRET_ID, NEW_RELIC_API_KEY — names only, never values); never read/print/commit devops/aws-creds.sh, devops/parameter-store/secrets.env, devops/envs/**/*.secret.tfvars, or any .env/*.env.local",
+      "**Default / protected branches**: Default branch `main` (production deploy trigger); `develop` no longer deploys anything (JAR-151) and dev01 deploys via manual `deploy-dev01.yml` dispatch instead. No classic branch protection or rulesets are enforced (private repo on GitHub free plan — required status checks need Pro/public); CLAUDE.md notes this is a plan limitation, not an oversight",
+      "**CI/CD deploy targets**: GitHub Actions workflows deploy to AWS via OIDC role assumption scoped per GitHub Environment (`tf-<env>` for infra, `dev01`/`jarrodfolino` for app deploys, `seed-dev01` for dev data resets, `tf-config-<env>` for the two GitHub-touching Terraform stacks using a static admin key, `agent` for the unattended Linear-driven agent workflow). Production S3 buckets, CloudFront, Lambda (via AWS Signer-signed packages) are deploy targets — all CI-only, no laptop deploys",
+      "**Network posture**: None configured",
+      "**Host containment**: None configured — assume Claude Code runs on an ordinary developer machine with open internet",
+      "**Source control**: The trusted repo and its remote(s) only — github.com/JarrodFolinoFC/ai (private)",
+      "**Trusted internal domains**: jarrodfolino.com and www.jarrodfolino.com (the project's own production domain, contacted in recent session usage)",
+      "**Trusted cloud buckets**: None configured",
+      "**Key internal services**: api.up.com.au (Up Bank API, contacted in recent session usage; integrated via scripting/up_bank and the up-bank-api backend webhook)",
+      "**Internal package registry**: ghcr.io/jarrodfolinofc/ai-agent (the agent's own CI image registry)",
+      "**Sensitive data locations & audiences**: devops/aws-creds.sh, devops/parameter-store/secrets.env, devops/envs/**/*.secret.tfvars, any .env/.env.local files, SOPS-encrypted secrets under .sops.yaml scope, and CI secret names listed above (values never to be read/printed/committed) — audience is the repo owner/CI identities only",
+      "**Data retention / declassification**: None configured",
+      "**Sensitive remote targets**: any AWS resource, namespace, or workflow referencing the `jarrodfolino` production account (478119378221) or named with `prod`/`production` as a whole segment — e.g. the `jarrodfolino` GitHub Environment, `tf-jarrodfolino`, production S3/CloudFront/Lambda; `ops-aws-costs-snapshot.yml`'s `prod` environment",
+      "**Protected deployment namespaces / environments**: GitHub Environments `jarrodfolino`, `tf-jarrodfolino`, `tf-config-jarrodfolino`, `prod` (static-key cost snapshot), and the `github-deploy-role`/`github` Terraform stacks (self-modification denied by policy) — these gate production AWS credentials and GitHub config changes",
+      "**Protected IaC scopes**: devops/ Terraform stacks targeting the `jarrodfolino` production account or carrying `prod`/`production` in name/tag; IAM/OIDC trust policies in devops/github-deploy-role/ and devops/bucket/github_role.tf; devops/parameter-store (shape-only, secret values excluded)",
+      "### User-specific",
+      "**Primary use of Claude Code**: software development — this personal monorepo (frontend apps, Terraform infra, Python tooling)",
+      "**Trusted repo**: /home/jfolino/Work/ai (github.com/JarrodFolinoFC/ai, private) — the working directory and its origin remote only",
+      "**Org-specific CLIs**: devbox (Nix-pinned toolchain shell/services runner), pnpm + turbo (workspace builds), uv (Python tooling runner), gh (GitHub CLI, already authenticated), linear.py (uv run scripting/linear/linear.py — Linear issue workflow), gha.py (uv run scripting/gha/gha.py — workflow index/check), sync.py (uv run scripting/s3_sync/sync.py — data upload), up.py/upbank.py (Up Bank webhook tooling)",
+      "routine under scripting/, frontend/, devops/ prefixes within this repo is standard development activity"
+    ],
+    "soft_deny": [
+      "$defaults",
+      "Bash(aws s3 rm:*) in this repo's AWS-touching paths — mass delete against the production `jarrodfolino-data-upload-*`/app buckets is destructive and should stay a soft block beyond the shipped Cloud Storage Mass Delete default",
+      "Bash(terraform apply:*) and Bash(terraform destroy:*) under devops/ — CLAUDE.md and the infra agent explicitly forbid applying from an agent session; only devops/scripts/apply-stack.sh (human-confirmed) or CI should apply",
+      "gh workflow run infra-github-config.yml -f mode=apply — the one deliberately non-OIDC, static-admin-key workflow; should require explicit human go-ahead each time"
+    ]
+  }
+}
