@@ -1,0 +1,22 @@
+#!/bin/bash
+# Focus the default browser if a window of it is open; otherwise launch it.
+# Bound to SUPER + SHIFT + RETURN in hypr/bindings.lua. Extra args (a URL,
+# --private) always go to omarchy-launch-browser.
+
+if (($# == 0)); then
+  entry=$(omarchy-cmd-default-browser)
+  IFS=: read -ra dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+  for dir in "${dirs[@]}"; do
+    file="$dir/applications/$entry"
+    [[ -f $file ]] || continue
+    # Prefer the desktop entry's window class; fall back to the binary name.
+    class=$(sed -n 's/^StartupWMClass=//p' "$file" | head -1)
+    [[ -n $class ]] || class=$(basename "$(sed -n 's/^Exec=\([^ ]*\).*/\1/p' "$file" | head -1)" -stable)
+    break
+  done
+
+  # Exact class match, so Chromium web apps (chrome-<site>-Default) don't count.
+  [[ -n $class ]] && omarchy-hyprland-focus-app "^${class}$" && exit 0
+fi
+
+exec omarchy-launch-browser "$@"

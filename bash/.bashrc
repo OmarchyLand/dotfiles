@@ -4,6 +4,9 @@
 # Rust toolchain
 [[ -r "$HOME/.cargo/env" ]] && . "$HOME/.cargo/env"
 
+# Local secrets (API keys etc.). Lives outside the repo, never committed.
+[[ -r "$HOME/.secrets" ]] && source "$HOME/.secrets"
+
 # If not running interactively, don't do anything else (leave this above the rc source)
 [[ $- != *i* ]] && return
 
@@ -29,3 +32,4 @@ __reload_check() {
   fi
 }
 PROMPT_COMMAND+=(__reload_check)
+export OLLAMA_HOST=192.168.68.59:11434

@@ -16,7 +16,9 @@ alias ,gs='git status'
 alias ,gco='git checkout'
 alias gco='git checkout'
 alias ,g='git status'
+alias ,gho='gh browse'   # open the current repo on GitHub in the browser
 
 alias ,wifi='wifi'   # fzf Wi-Fi picker (~/.local/bin/wifi)
+alias ,bt='bluetooth'   # fzf Bluetooth picker (~/.local/bin/bluetooth)
 alias ,battery='battery'   # battery saver: on|off|status (~/.local/bin/battery)
 alias ,pr='mkpr'   # open a PR with a Claude-written title/description (~/.local/bin/mkpr)

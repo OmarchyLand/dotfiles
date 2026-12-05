@@ -2,7 +2,7 @@
 config-file = ?"~/.local/state/omarchy/current/theme/ghostty.conf"
 
 # Font
-font-family = "Terminess Nerd Font"
+font-family = "iA Writer Mono S"
 font-style = Regular
 font-size = 9
 

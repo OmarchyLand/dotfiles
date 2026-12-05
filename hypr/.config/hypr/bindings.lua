@@ -47,6 +47,9 @@ o.rebind("SUPER + SHIFT + RIGHT", "Swap window / grid tile right", function() gr
 o.rebind("SUPER + SHIFT + UP", "Swap window / grid tile up", function() grid.swap("u") end)
 o.rebind("SUPER + SHIFT + DOWN", "Swap window / grid tile down", function() grid.swap("d") end)
 
+-- Browser: focus the open window instead of opening a new one.
+o.rebind("SUPER + SHIFT + RETURN", "Browser (focus if open)", "$HOME/.local/bin/browser")
+
 -- Reload aliases in all open bash shells (on their next prompt)
 o.bind("SUPER + ALT + R", "Reload shell aliases", "reload-shells")
 
@@ -70,3 +73,11 @@ hl.unbind("SUPER + CTRL + K")
 -- Replaces the default Theme menu binding (Theme menu is still on SUPER + CTRL + T).
 o.rebind("SUPER + SHIFT + CTRL + SPACE", "Toggle tmux status bar",
   [[tmux if -F '#{==:#{status},off}' 'set -g status on' 'set -g status off']])
+
+-- SUPER + 1..4 switch tmux sessions 1-4 instead of workspaces (same as / held
+-- + q w e r). Workspaces 1-4 stay on SUPER + SHIFT + 1..4 to move windows, and
+-- SUPER + 5..0 still switch workspaces. Recreates any killed session first.
+for s = 1, 4 do
+  o.rebind("SUPER + code:" .. (s + 9), "Switch to tmux session " .. s,
+    "$HOME/.local/bin/tmux-main --ensure && tmux switch-client -t =" .. s)
+end

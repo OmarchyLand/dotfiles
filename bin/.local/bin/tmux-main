@@ -10,7 +10,7 @@
 # from a shell, so quitting an app leaves a prompt in its window.
 
 productivity=(mail calendar reminders notes vault cost-control super-tracker)
-entertainment=(tube reddit been browsing)
+entertainment=(web linear been browsing)
 
 for S in 1 2 3 4; do
   tmux has-session -t "=$S" 2>/dev/null && continue

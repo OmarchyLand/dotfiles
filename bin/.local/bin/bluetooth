@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# bluetooth [-a] — pick a Bluetooth device with fzf and pair with it.
+# Scans in the background while the picker is open; the list refreshes every
+# couple of seconds as devices turn up. Picking a new device pairs, trusts and
+# connects it; picking one already paired connects it (or disconnects it if
+# it's connected). Turns Bluetooth on first if it's off.
+#   -a  also list devices that don't advertise a name (shown as their address)
+set -euo pipefail
+
+all=0
+case ${1:-} in
+  --list) list_mode=1 ;;
+  -a) all=1 ;;
+  -h|--help) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 0 ;;
+  '') ;;
+  *) echo "bluetooth: unknown option $1" >&2; exit 1 ;;
+esac
+
+# One line per device: "MAC<tab>display text", connected first, then paired,
+# then new. Unnamed devices (name is just the address) are hidden unless -a.
+list() {
+  local connected paired
+  connected=$(bluetoothctl devices Connected 2>/dev/null | awk '{print $2}')
+  paired=$(bluetoothctl devices Paired 2>/dev/null | awk '{print $2}')
+  bluetoothctl devices 2>/dev/null |
+    awk -v conn="$connected" -v pair="$paired" -v all="${BLUETOOTH_ALL:-0}" '
+      BEGIN {
+        n = split(conn, c, "\n"); for (i = 1; i <= n; i++) isconn[c[i]] = 1
+        n = split(pair, p, "\n"); for (i = 1; i <= n; i++) ispair[p[i]] = 1
+      }
+      $1 == "Device" {
+        mac = $2; name = $0; sub(/^Device [^ ]+ ?/, "", name)
+        dashed = mac; gsub(/:/, "-", dashed)
+        if (name == "" || name == dashed) { if (!all) next; name = mac }
+        if (mac in isconn)      { rank = 0; mark = "●"; state = "connected" }
+        else if (mac in ispair) { rank = 1; mark = "○"; state = "paired" }
+        else                    { rank = 2; mark = " "; state = "new" }
+        printf "%d\t%s\t%s %-32s %s\n", rank, mac, mark, name, state
+      }' |
+    sort -t$'\t' -k1,1n -k3,3 | cut -f2-
+}
+
+if [[ ${list_mode:-0} -eq 1 ]]; then
+  list
+  exit 0
+fi
+
+command -v fzf >/dev/null || { echo "bluetooth: fzf not installed" >&2; exit 1; }
+
+if ! omarchy-bluetooth-power is-on 2>/dev/null; then
+  echo "Turning Bluetooth on..." >&2
+  omarchy-bluetooth-power on
+fi
+
+# Discovery lasts only as long as the bluetoothctl process that started it.
+bluetoothctl --timeout 600 scan on >/dev/null 2>&1 &
+scan_pid=$!
+stop_scan() { kill "$scan_pid" 2>/dev/null || true; wait "$scan_pid" 2>/dev/null || true; }
+trap stop_scan EXIT
+
+self=$(printf '%q' "$(readlink -f "$0")")
+export BLUETOOTH_ALL=$all
+
+# Each time a list finishes loading, wait 2s and load it again: a refresh loop.
+choice=$(list | fzf --prompt="bluetooth> " --header="Scanning...  ● connected  ○ paired" \
+  --no-sort --reverse --height=40% --track \
+  --delimiter=$'\t' --with-nth=2 \
+  --bind "load:reload-sync(sleep 2; $self --list)") || exit 0
+mac=${choice%%$'\t'*}
+name=$(sed -E 's/^. (.*[^ ]) +[a-z]+$/\1/' <<<"${choice#*$'\t'}")
+
+stop_scan
+trap - EXIT
+
+bt() { bluetoothctl --timeout 60 "$@"; }
+info=$(bluetoothctl info "$mac" 2>/dev/null || true)
+
+if grep -q 'Connected: yes' <<<"$info"; then
+  echo "Disconnecting $name..."
+  bt disconnect "$mac"
+elif grep -q 'Paired: yes' <<<"$info"; then
+  echo "Connecting $name..."
+  bt connect "$mac"
+else
+  # The agent answers PIN/passkey prompts here in the terminal (e.g. type the
+  # code shown on a keyboard, or confirm a number shown on a phone).
+  echo "Pairing with $name (put it in pairing mode if it isn't)..."
+  bluetoothctl --agent KeyboardDisplay --timeout 60 pair "$mac"
+  bt trust "$mac" >/dev/null
+  echo "Connecting $name..."
+  bt connect "$mac"
+fi
