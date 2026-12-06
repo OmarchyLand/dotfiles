@@ -105,7 +105,6 @@ return {
     treesitter = {
       highlight = true,
       indent = true,
-      auto_install = true,
       ensure_installed = { "lua", "vim", "javascript", "jsdoc", "typescript", "tsx" },
     },
     options = {

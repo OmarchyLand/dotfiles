@@ -1,0 +1,18 @@
+#!/bin/bash
+# Record what Claude Code is doing in the tmux pane it runs in, as the pane
+# option @claude, for tmux-switch to show. Called from Claude Code hooks (see
+# ~/.claude/settings.json):
+#   claude-tmux-state working   prompt sent / tool running   (spinner)
+#   claude-tmux-state waiting   turn finished or needs you   (hourglass)
+#   claude-tmux-state idle      session started, no prompt yet
+#   claude-tmux-state end       session ended: clear the option
+# Does nothing outside tmux. Never fails, so it can't block Claude.
+
+cat >/dev/null # hook input on stdin: not needed
+[[ -n $TMUX_PANE ]] || exit 0
+if [[ $1 == end ]]; then
+  tmux set -pu -t "$TMUX_PANE" @claude 2>/dev/null
+else
+  tmux set -p -t "$TMUX_PANE" @claude "$1" 2>/dev/null
+fi
+exit 0

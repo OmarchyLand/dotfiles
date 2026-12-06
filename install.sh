@@ -5,7 +5,8 @@
 #   ./install.sh bash nvim    restow only these
 #   ./install.sh -n           dry run: show what would change
 #
-# keyd and plymouth are skipped (they're installed as root, not symlinked; see README).
+# plymouth is skipped (installed as root by plymouth-ghost; see README).
+# keyd is stowed into /etc/keyd with sudo instead of into $HOME, then reloaded.
 # A package that conflicts with a real file is reported and skipped, so one
 # conflict doesn't stop the rest.
 set -uo pipefail
@@ -18,7 +19,7 @@ if [[ ${1:-} == -n || ${1:-} == --dry-run ]]; then
   shift
 fi
 
-skip=(keyd plymouth)
+skip=(plymouth)
 
 if (($#)); then
   packages=("$@")
@@ -62,7 +63,20 @@ for p in "${packages[@]}"; do
   fi
   # Restow for real; a dry run uses plain stow so it lists only new links.
   if ((${#dry[@]})); then mode=(-n -v); else mode=(-R); fi
-  if out=$(stow "${mode[@]}" "$p" 2>&1); then
+  # keyd reads /etc/keyd as root, so link its config there. A plain file left
+  # by the old copy-install is moved aside (keyd only reads *.conf) first.
+  stow_cmd=(stow)
+  if [[ $p == keyd ]]; then
+    stow_cmd=(stow -t /etc/keyd)
+    if ((${#dry[@]} == 0)); then
+      stow_cmd=(sudo stow -d "$PWD" -t /etc/keyd)
+      if [[ -f /etc/keyd/default.conf && ! -L /etc/keyd/default.conf ]]; then
+        sudo mv /etc/keyd/default.conf /etc/keyd/default.conf.bak
+      fi
+    fi
+  fi
+  if out=$("${stow_cmd[@]}" "${mode[@]}" "$p" 2>&1); then
+    [[ $p == keyd && ${#dry[@]} -eq 0 ]] && sudo keyd reload
     ok+=("$p")
     [[ -n ${dry[*]} ]] && grep -v 'simulation mode' <<<"$out" | sed "s/^/   $p: /"
   else

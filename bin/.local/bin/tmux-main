@@ -12,10 +12,13 @@
 productivity=(mail calendar reminders notes vault cost-control super-tracker)
 entertainment=(web linear been browsing)
 
+# Existing session names, from one tmux call (empty if no server yet).
+have=" $(tmux list-sessions -F '#S' 2>/dev/null | tr '\n' ' ') "
+
 for S in 1 2 3 4; do
-  tmux has-session -t "=$S" 2>/dev/null && continue
+  [[ $have == *" $S "* ]] && continue
   # One-time migration from the old single "main" session.
-  if [[ $S == 1 ]] && tmux has-session -t "=main" 2>/dev/null; then
+  if [[ $S == 1 && $have == *" main "* ]]; then
     tmux rename-session -t "=main" 1
     continue
   fi

@@ -7,8 +7,83 @@
         "hooks": [
           {
             "type": "command",
-            "command": "aws agent-toolkit update-skill --hook --agent claude-code --no-cli-auto-prompt || true",
-            "timeout": 60
+            "command": "f=\"${XDG_CACHE_HOME:-$HOME/.cache}/aws-skill-update.stamp\"; [ -n \"$(find \"$f\" -mmin -1440 2>/dev/null)\" ] || { mkdir -p \"${f%/*}\" && touch \"$f\" && (setsid -f aws agent-toolkit update-skill --hook --agent claude-code --no-cli-auto-prompt >/dev/null 2>&1 </dev/null &); }; true",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/bin/claude-tmux-state idle",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/bin/claude-tmux-state working",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/bin/claude-tmux-state working",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/bin/claude-tmux-state working",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/bin/claude-tmux-state waiting",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/bin/claude-tmux-state waiting",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/bin/claude-tmux-state end",
+            "timeout": 5
           }
         ]
       }
@@ -38,6 +113,12 @@
   },
   "theme": "auto",
   "autoMode": {
+    "soft_deny": [
+      "$defaults",
+      "Bash(aws s3 rm:*) in this repo's AWS-touching paths — mass delete against the production `jarrodfolino-data-upload-*`/app buckets is destructive and should stay a soft block beyond the shipped Cloud Storage Mass Delete default",
+      "Bash(terraform apply:*) and Bash(terraform destroy:*) under devops/ — CLAUDE.md and the infra agent explicitly forbid applying from an agent session; only devops/scripts/apply-stack.sh (human-confirmed) or CI should apply",
+      "gh workflow run infra-github-config.yml -f mode=apply — the one deliberately non-OIDC, static-admin-key workflow; should require explicit human go-ahead each time"
+    ],
     "environment": [
       "### Org-wide",
       "**Organization**: JarrodFolinoFC — personal monorepo for jarrodfolino.com (GitHub org/user: JarrodFolinoFC); two AWS accounts, `jarrodfolino` (478119378221, production, deployed from `main`) and `dev01` (998230060577)",
@@ -64,12 +145,6 @@
       "**Trusted repo**: /home/jfolino/Work/ai (github.com/JarrodFolinoFC/ai, private) — the working directory and its origin remote only",
       "**Org-specific CLIs**: devbox (Nix-pinned toolchain shell/services runner), pnpm + turbo (workspace builds), uv (Python tooling runner), gh (GitHub CLI, already authenticated), linear.py (uv run scripting/linear/linear.py — Linear issue workflow), gha.py (uv run scripting/gha/gha.py — workflow index/check), sync.py (uv run scripting/s3_sync/sync.py — data upload), up.py/upbank.py (Up Bank webhook tooling)",
       "routine under scripting/, frontend/, devops/ prefixes within this repo is standard development activity"
-    ],
-    "soft_deny": [
-      "$defaults",
-      "Bash(aws s3 rm:*) in this repo's AWS-touching paths — mass delete against the production `jarrodfolino-data-upload-*`/app buckets is destructive and should stay a soft block beyond the shipped Cloud Storage Mass Delete default",
-      "Bash(terraform apply:*) and Bash(terraform destroy:*) under devops/ — CLAUDE.md and the infra agent explicitly forbid applying from an agent session; only devops/scripts/apply-stack.sh (human-confirmed) or CI should apply",
-      "gh workflow run infra-github-config.yml -f mode=apply — the one deliberately non-OIDC, static-admin-key workflow; should require explicit human go-ahead each time"
     ]
   }
 }

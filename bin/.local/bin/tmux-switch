@@ -3,6 +3,11 @@
 # programs running in its panes. Opened in a popup by Ctrl+Shift+Space
 # (see ~/.config/tmux/tmux.conf). Type to filter (e.g. "3 mail", "nvim"),
 # Enter to jump there, Esc to cancel. The preview shows the window's contents.
+# Windows running Claude Code show a cog while it works and an hourglass
+# while it waits for you (state comes from claude-tmux-state, run by hooks;
+# a finished turn with background shells still running counts as working).
+#   tmux-switch --claude          list only the windows running Claude Code
+#                                 (Hyper+K; Linear app ones show their issue)
 #   tmux-switch --list            print the list only
 #   tmux-switch --preview S:W     draw the preview for window S:W
 # Colours come from the current Omarchy theme's colors.toml, read on every
@@ -10,44 +15,112 @@
 
 theme=$HOME/.local/state/omarchy/current/theme/colors.toml
 
-# Theme colour by name ("accent", "muted", ...), as #rrggbb; $2 if unset.
-color() {
-  local v
-  [[ -r $theme ]] && v=$(sed -n "s/^$1 *= *\"\(#[0-9a-fA-F]\{6\}\)\".*/\1/p" "$theme")
-  echo "${v:-$2}"
-}
+# Theme colours as #rrggbb, read from colors.toml in one awk pass (one
+# process instead of one sed per colour); defaults when unset.
+declare -A tc=()
+if [[ -r $theme ]]; then
+  while read -r k v; do tc[$k]=$v; done < <(
+    awk -F'"' '/^[a-z_]+ *= *"#[0-9a-fA-F]{6}"/ { split($1, k, " "); print k[1], substr($2, 1, 7) }' "$theme")
+fi
+c_accent=${tc[accent]:-#7aa2f7}
+c_fg=${tc[foreground]:-#c0caf5}
+c_bright=${tc[bright_foreground]:-$c_fg}
+c_dim=${tc[dark_foreground]:-#737aa2}
+c_muted=${tc[muted]:-#414868}
+c_sel=${tc[selection]:-#283457}
+c_yellow=${tc[yellow]:-#e0af68}
 
-# SGR foreground for a #rrggbb colour, with optional extra attrs: "1;38;2;r;g;b"
+# SGR foreground for a #rrggbb colour into variable $1, with optional extra
+# attrs: "1;38;2;r;g;b". printf -v, so no subshell per colour.
 sgr() {
-  local h=${1#\#}
-  printf '%s38;2;%d;%d;%d' "${2:+$2;}" "0x${h:0:2}" "0x${h:2:2}" "0x${h:4:2}"
+  local h=${2#\#}
+  printf -v "$1" '%s38;2;%d;%d;%d' "${3:+$3;}" "0x${h:0:2}" "0x${h:2:2}" "0x${h:4:2}"
 }
+sgr s_accent_b "$c_accent" 1
+sgr s_bright_b "$c_bright" 1
+sgr s_yellow "$c_yellow"
+sgr s_yellow_b "$c_yellow" 1
+sgr s_dim "$c_dim"
 
-c_accent=$(color accent '#7aa2f7')
-c_fg=$(color foreground '#c0caf5')
-c_bright=$(color bright_foreground "$c_fg")
-c_dim=$(color dark_foreground '#737aa2')
-c_muted=$(color muted '#414868')
-c_sel=$(color selection '#283457')
-c_yellow=$(color yellow '#e0af68')
+# Claude Code state icons: a cog while it works, an hourglass when it is
+# waiting for you. Static on purpose: animating meant reloading the list (and
+# redrawing the preview) 10 times a second, which made fzf unresponsive.
+working=$'\uf013'
+hourglass=$'\uf252'
+
+# --claude: list only windows running Claude Code.
+claude_only=0
+if [[ $1 == --claude ]]; then
+  claude_only=1
+  shift
+fi
+
+# Claude Code processes, as two lines of pids:
+#   1. the parents of every claude (the pane's shell, when the Linear app
+#      started it under `sh -c`)
+#   2. claudes with a shell child still running (a background task after the
+#      turn ended), and their parents, so either pane pid matches
+claude_procs() {
+  ps -eo pid=,ppid=,comm= | awk '
+    { ppid[$1] = $2; comm[$1] = $3 }
+    END {
+      for (p in comm) if (comm[p] == "claude") parents = parents ppid[p] " "
+      for (p in comm) {
+        c = ppid[p]
+        if (comm[p] ~ /^(bash|sh|zsh)$/ && comm[c] == "claude" && !done[c]++)
+          busy = busy c " " ppid[c] " "
+      }
+      print parents; print busy
+    }'
+}
 
 list() {
-  # Programs per window, in pane order, de-duplicated: "nvim, bash"
-  local procs
-  procs=$(tmux list-panes -a -F '#{session_name}:#{window_index}	#{pane_current_command}' |
-    awk -F'\t' '{ if (!seen[$0]++) p[$1] = ($1 in p) ? p[$1] ", " $2 : $2 }
-                END { for (k in p) print k "\t" p[k] }')
+  # Panes running Claude Code: the pane's own program ("claude", started by
+  # hand) or its direct child (the Linear app starts it under `sh -c`).
+  local claude_parents busy procs
+  { read -r claude_parents; read -r busy; } < <(claude_procs)
+
+  # Per window: programs in pane order, de-duplicated ("nvim, bash"), whether
+  # Claude runs there, and its state (the hooks' @claude pane option; see
+  # claude-tmux-state): 2 waiting for you, 1 working, 0 neither.
+  # A Claude pane is listed as "claude", or by its Linear issue (JAR-187) in
+  # the sessions the Linear app names after issues.
+  procs=$(tmux list-panes -a -F '#{session_name}:#{window_index}	#{pane_current_command}	#{pane_pid}	#{@claude}	#{session_name}' |
+    awk -F'\t' -v cp="$claude_parents" -v bz="$busy" '
+      BEGIN {
+        n = split(cp, a, " "); for (i = 1; i <= n; i++) parent[a[i]] = 1
+        n = split(bz, a, " "); for (i = 1; i <= n; i++) busy[a[i]] = 1
+      }
+      {
+        k = $1; cmd = $2
+        if (cmd == "claude" || ($3 in parent)) {
+          cmd = ($5 ~ /^[a-z]+-[0-9]+$/) ? toupper($5) : "claude"
+          c[k] = 1
+          # Turn over but background shells still running: still working.
+          s = ($4 == "waiting" && !($3 in busy)) ? 2 : ($4 == "working" || $4 == "waiting") ? 1 : 0
+          if (s > st[k]) st[k] = s
+        }
+        if (!seen[k "\t" cmd]++) p[k] = (k in p) ? p[k] ", " cmd : cmd
+      }
+      END { for (k in p) print k "\t" p[k] "\t" (c[k] + 0) "\t" (st[k] + 0) }')
 
   tmux list-windows -a -F '#{session_name}:#{window_index}	#{?session_attached,1,0}#{window_active}	#{window_name}	#{pane_current_path}' |
-    awk -F'\t' -v procs="$procs" -v home="$HOME" \
-        -v acc="$(sgr "$c_accent" 1)" -v prog="$(sgr "$c_bright" 1)" \
-        -v name="$(sgr "$c_yellow")" -v dir="$(sgr "$c_dim")" '
-      BEGIN { n = split(procs, l, "\n"); for (i = 1; i <= n; i++) { split(l[i], f, "\t"); p[f[1]] = f[2] } }
+    awk -F'\t' -v procs="$procs" -v home="$HOME" -v only="$claude_only" \
+        -v acc="$s_accent_b" -v prog="$s_bright_b" \
+        -v name="$s_yellow" -v dir="$s_dim" \
+        -v spin="$s_accent_b" -v wait="$s_yellow_b" \
+        -v working="$working" -v hourglass="$hourglass" '
+      BEGIN {
+        n = split(procs, l, "\n")
+        for (i = 1; i <= n; i++) { split(l[i], f, "\t"); p[f[1]] = f[2]; c[f[1]] = f[3]; st[f[1]] = f[4] }
+      }
+      only && !c[$1] { next }
       {
         if (index($4, home) == 1) $4 = "~" substr($4, length(home) + 1)
         mark = ($2 == "11") ? "\033[" acc "m▶\033[0m" : " "
-        printf "%s\t%s \033[%sm%-5s\033[0m \033[%sm%-24.24s\033[0m \033[%sm%-22.22s\033[0m \033[%sm%s\033[0m\n",
-          $1, mark, acc, $1, prog, p[$1], name, $3, dir, $4
+        icon = (st[$1] == 2) ? "\033[" wait "m" hourglass "\033[0m" : (st[$1] == 1) ? "\033[" spin "m" working "\033[0m" : " "
+        printf "%s\t%s %s \033[%sm%-9s\033[0m \033[%sm%-24.24s\033[0m \033[%sm%-22.22s\033[0m \033[%sm%s\033[0m\n",
+          $1, mark, icon, acc, $1, prog, p[$1], name, $3, dir, $4
       }'
 }
 
@@ -64,8 +137,8 @@ preview() {
   while IFS=$'\t' read -r -u 3 id idx active cmd path fullscreen; do
     [[ $path == "$HOME"* ]] && path="~${path#"$HOME"}"
     local color label="pane $idx"
-    color=$(sgr "$c_dim")
-    [[ $active == 1 ]] && color=$(sgr "$c_accent" 1)
+    color=$s_dim
+    [[ $active == 1 ]] && color=$s_accent_b
     local head="── $label · $cmd · $path "
     local fill=$(( cols - ${#head} )) line
     (( fill > 0 )) && printf -v line '%*s' "$fill" '' && head+=${line// /─}
@@ -87,17 +160,47 @@ case $1 in
   --preview) preview "$2"; exit 0 ;;
 esac
 
+self=("$0")
+(( claude_only )) && self+=(--claude)
+
 menu=$(list)
+if [[ -z $menu ]]; then
+  tmux display-message "No Claude sessions"
+  exit 0
+fi
 # Start with the cursor on the window we came from.
 current=$(tmux display-message -p '#{session_name}:#{window_index}')
 pos=$(awk -F'\t' -v c="$current" '$1 == c { print NR; exit }' <<<"$menu")
 
+# Watch for changes in the background and reload the list only when something
+# it shows has changed (a Claude's state, a program, a window name), checking
+# once a second; the reload is async, so typing is never blocked.
+sock="${XDG_RUNTIME_DIR:-/tmp}/tmux-switch.$$.sock"
+(
+  fmt='#{session_name}:#{window_index} #{window_name} #{pane_current_command} #{@claude}'
+  last=$(tmux list-panes -a -F "$fmt"; claude_procs | sed -n 2p)
+  while sleep 1; do
+    [[ -S $sock ]] || continue
+    now=$(tmux list-panes -a -F "$fmt"; claude_procs | sed -n 2p)
+    [[ $now == "$last" ]] && continue
+    last=$now
+    curl -s --unix-socket "$sock" -X POST http://localhost \
+      -d "reload(${self[*]} --list)" >/dev/null 2>&1
+  done
+) &
+reloader=$!
+trap 'kill $reloader 2>/dev/null; rm -f "$sock"' EXIT
+
+header='enter: switch   esc: cancel'
+(( claude_only )) && header="claude sessions   $header"
+
 target=$(fzf <<<"$menu" \
   --ansi --no-sort --layout=reverse --cycle \
   --delimiter='\t' --with-nth=2 --nth=1.. \
+  --listen="$sock" --id-nth=1 --track \
   --prompt='  ' --info=inline-right \
-  --header='enter: switch   esc: cancel' \
-  --bind="load:pos(${pos:-1})" \
+  --header="$header" \
+  --bind="load:pos(${pos:-1})+unbind(load)" \
   --preview="$0 --preview {1}" \
   --preview-window='down,60%,border-top' \
   --color="fg:$c_fg,bg:-1,hl:$c_accent,fg+:$c_bright,bg+:$c_sel,hl+:$c_accent:bold" \

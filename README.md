@@ -14,7 +14,7 @@ stow -D bash     # remove the symlinks
 stow -R bash     # restow (after adding/removing files)
 ```
 
-Or stow everything at once (skips `keyd` and `plymouth`, creates the directories that must stay
+Or stow everything at once (skips `plymouth`, stows `keyd` into `/etc/keyd` with sudo, creates the directories that must stay
 real, and reports conflicts without stopping):
 
 ```sh
@@ -100,12 +100,6 @@ real, and reports conflicts without stopping):
   typed blind; or remove `splash` from the kernel line in the Limine menu.
 
 - `keyd` — system-wide key remapping (home row mods, nav/workspace layers). keyd
-  reads `/etc/keyd/` as root at boot, so this is copied rather than symlinked.
-  Don't `stow keyd`. After editing, install it with:
-
-  ```sh
-  sudo install -m 644 keyd/default.conf /etc/keyd/default.conf && sudo keyd reload
-  ```
-
-  If you edit `/etc/keyd/default.conf` directly, copy it back with
-  `cp /etc/keyd/default.conf keyd/`.
+  reads `/etc/keyd/` as root, so `./install.sh keyd` stows it there with sudo
+  (`/etc/keyd/default.conf` → this repo) and runs `sudo keyd reload`. keyd doesn't
+  watch the file: after editing, run `sudo keyd reload`.

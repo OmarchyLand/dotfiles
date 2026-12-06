@@ -5,6 +5,7 @@ set -euo pipefail
 
 stamp="${XDG_STATE_HOME:-$HOME/.local/state}/bash-reload.stamp"
 mkdir -p "$(dirname "$stamp")"
-touch "$stamp"
+# A new value each time (the bashrc hook compares contents, not mtimes).
+echo "$EPOCHREALTIME" >"$stamp"
 
-command -v notify-send >/dev/null && notify-send -t 2000 "Shells" "Aliases will reload on net prompt" || true
+command -v notify-send >/dev/null && notify-send -t 2000 "Shells" "Aliases will reload on next prompt" || true
