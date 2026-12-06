@@ -26,7 +26,7 @@ real, and reports conflicts without stopping):
 ## Packages
 
 - `bash` — `.bashrc` (layered on top of Omarchy's defaults) and `.bash_aliases`
-- `bin` — personal scripts in `~/.local/bin` (e.g. `reload-shells`, `ports` — explains what is listening on each port, `mem` — which apps are using memory, `battery` — battery saver: `,battery` / `,battery off` / `,battery status`, `mkpr` — `,pr` opens a pull request for the current branch with a Claude-written title and description, `plymouth-ghost` — installs the `plymouth` boot splash, see below)
+- `bin` — personal scripts in `~/.local/bin` (e.g. `reload-shells`, `ports` — explains what is listening on each port, `mem` — which apps are using memory, `battery` — battery saver: `,battery` / `,battery off` / `,battery status`, `apps` — `,,` fzf launcher for the `~/Work/apps` TUIs (`jdf-<app>-cli`), `mkpr` — `,pr` opens a pull request for the current branch with a Claude-written title and description, `plymouth-ghost` — installs the `plymouth` boot splash, see below)
 - `jdf` — `~/.config/jdf/usage.toml`, settings for the key-usage logging in `~/Work/apps`
   (on/off, Amplitude region, user id, upload interval). The Amplitude API key is a secret and
   stays out of this public repo: it goes in `~/.config/jdf/amplitude.key`, a real file beside the
@@ -83,8 +83,10 @@ real, and reports conflicts without stopping):
   `mkdir -p ~/.config/nvim/lua/plugins` so that directory stays real: Omarchy symlinks
   its active theme into it as `theme.lua`, which `lua/plugins/omarchy.lua` reads.
 - `tmux` — `tmux.conf` (started from Omarchy's default; `omarchy refresh tmux` would
-  overwrite it). Ghostty runs `~/.local/bin/tmux-main`, which keeps four sessions `1`–`4`
-  with 5 windows each; hold `/` and press `q` `w` `e` `r` to switch (keyd sends Alt+F9–F12).
+  overwrite it). Ghostty runs `~/.local/bin/tmux-main`, which opens session `1` with a single
+  window. Hold `/` and press `a` `s` `d` `f` … `l` to go to window 1–9 (keyd sends Alt+1–9),
+  or `q` `w` `e` `r` for session 1–4 (Alt+F9–F12); a window or session that doesn't exist
+  yet is created. `renumber-windows` is off so window numbers stay tied to their keys.
 - `yazi` — `yazi.toml` with `show_hidden = true` (also used by yazi.nvim)
 
 ## Not stowed

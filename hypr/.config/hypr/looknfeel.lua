@@ -54,6 +54,18 @@
 --   },
 -- })
 
+-- After a long suspend the laptop panel can drop out and come back a few
+-- seconds after resume. Until it does the lock has no surface on it, and
+-- Hyprland paints its red "lockscreen app died" screen after 1s by default
+-- even though the lock is fine and covers the panel moments later. Wait the
+-- maximum (5s) before declaring the lock dead. The session stays locked
+-- throughout; only the red warning is held back.
+hl.config({
+  misc = {
+    lockdead_screen_delay = 5000,
+  },
+})
+
 -- Movie-terminal look: no gaps, a thin border and a soft glow on the focused
 -- window only, both in the active Omarchy theme's colors. Theme switches reload
 -- Hyprland, which re-reads colors.toml here. Themes whose look depends on their

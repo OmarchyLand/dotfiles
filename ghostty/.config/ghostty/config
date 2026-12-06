@@ -2,7 +2,7 @@
 config-file = ?"~/.local/state/omarchy/current/theme/ghostty.conf"
 
 # Font
-font-family = "JetBrainsMono Nerd Font"
+font-family = "iA Writer Mono S"
 font-style = Regular
 font-size = 9
 
@@ -65,7 +65,7 @@ image-storage-limit = 16000000
 # iTime make Ghostty redraw continuously, adding GPU work and input latency.
 # custom-shader = ~/.config/ghostty/shaders/ripple_rectangle_cursor.glsl
 
-# Start every window in persistent tmux session "1" (of four, 5 windows each).
+# Start every window in persistent tmux session "1" (one window; more on demand).
 # Apps launched with `ghostty -e ...` (btop, etc.) still bypass this.
 command = ~/.local/bin/tmux-main
 

@@ -1,0 +1,17 @@
+#!/bin/bash
+# fzf picker for the OmarchyLand terminal apps (~/Work/apps, installed as
+# jdf-<app>-cli). Type to filter, Enter runs the app in this terminal; quitting
+# it returns to the prompt. Run as `,,` (see ~/.bash_aliases).
+#   apps NAME   skip the picker if NAME matches exactly one app
+
+mapfile -t list < <(compgen -c | sed -n 's/^jdf-\(.*\)-cli$/\1/p' | sort -u)
+if (( ${#list[@]} == 0 )); then
+  echo "no jdf-*-cli apps on PATH (install them from ~/Work/apps)" >&2
+  exit 1
+fi
+
+app=$(printf '%s\n' "${list[@]}" |
+  fzf --height=~50% --layout=reverse --cycle --select-1 --exit-0 \
+    --prompt='app  ' --query="$*" --info=inline-right)
+
+[[ -n $app ]] && exec "jdf-$app-cli"

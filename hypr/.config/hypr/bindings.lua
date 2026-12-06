@@ -73,11 +73,3 @@ hl.unbind("SUPER + CTRL + K")
 -- Replaces the default Theme menu binding (Theme menu is still on SUPER + CTRL + T).
 o.rebind("SUPER + SHIFT + CTRL + SPACE", "Toggle tmux status bar",
   [[tmux if -F '#{==:#{status},off}' 'set -g status on' 'set -g status off']])
-
--- SUPER + 1..4 switch tmux sessions 1-4 instead of workspaces (same as / held
--- + q w e r). Workspaces 1-4 stay on SUPER + SHIFT + 1..4 to move windows, and
--- SUPER + 5..0 still switch workspaces. Recreates any killed session first.
-for s = 1, 4 do
-  o.rebind("SUPER + code:" .. (s + 9), "Switch to tmux session " .. s,
-    "$HOME/.local/bin/tmux-main --ensure && tmux switch-client -t =" .. s)
-end

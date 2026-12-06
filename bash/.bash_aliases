@@ -1,6 +1,7 @@
 # Personal aliases — loaded from ~/.bashrc after Omarchy defaults
 
 alias ,cl='clear'
+alias ,,='apps'   # fzf launcher for the ~/Work/apps TUIs (~/.local/bin/apps)
 alias ,c='claude'   # overrides Omarchy's c='opencode --auto'
 alias ,e='exit'
 # Kill tmux sessions 1-4. Detached via setsid so the loop survives killing the

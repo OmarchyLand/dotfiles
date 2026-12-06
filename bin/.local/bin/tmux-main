@@ -1,43 +1,12 @@
 #!/bin/bash
-# Make sure the four persistent tmux sessions "1".."4" exist, each with 5
-# windows (more if a session has more apps than that), then attach to
-# session 1. Used as Ghostty's `command`.
-#   tmux-main --ensure   only create missing sessions (used by tmux key binds)
-# Switch sessions with / held + q w e r  (keyd sends Alt+F9..F12 to tmux).
-#
-# Session 3 opens the productivity apps and session 4 the entertainment apps,
-# one per window (the TUIs from ~/Work/apps, `jdf-<app>-cli`). Each is started
-# from a shell, so quitting an app leaves a prompt in its window.
+# Make sure tmux session "1" exists (one window), then attach to it. Used as
+# Ghostty's `command`.
+#   tmux-main --ensure   only create the session (no attach)
+# More windows are made on demand: / held + a s d f ... (keyd sends Alt+1..9)
+# goes to window 1..9 and creates it if it isn't there yet. Sessions 2-4 are
+# made the same way with / held + w e r (Alt+F10..F12). See tmux.conf.
 
-productivity=(mail calendar reminders notes vault cost-control super-tracker)
-entertainment=(web linear been browsing)
-
-# Existing session names, from one tmux call (empty if no server yet).
-have=" $(tmux list-sessions -F '#S' 2>/dev/null | tr '\n' ' ') "
-
-for S in 1 2 3 4; do
-  [[ $have == *" $S "* ]] && continue
-  # One-time migration from the old single "main" session.
-  if [[ $S == 1 && $have == *" main "* ]]; then
-    tmux rename-session -t "=main" 1
-    continue
-  fi
-  apps=()
-  [[ $S == 3 ]] && apps=("${productivity[@]}")
-  [[ $S == 4 ]] && apps=("${entertainment[@]}")
-  windows=$(( ${#apps[@]} > 5 ? ${#apps[@]} : 5 ))
-
-  tmux new-session -d -s "$S" -c ~
-  for _ in $(seq 2 "$windows"); do tmux new-window -t "=$S:" -c ~; done
-
-  for i in "${!apps[@]}"; do
-    cmd="jdf-${apps[$i]}-cli"
-    command -v "$cmd" >/dev/null || continue
-    tmux send-keys -t "=$S:$((i + 1))" "$cmd" Enter
-  done
-
-  tmux select-window -t "=$S:1"
-done
+tmux has-session -t "=1" 2>/dev/null || tmux new-session -d -s 1 -c ~
 
 [[ $1 == --ensure ]] && exit 0
 exec tmux attach-session -t "=1"

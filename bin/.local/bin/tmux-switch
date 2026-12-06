@@ -3,6 +3,9 @@
 # programs running in its panes. Opened in a popup by Ctrl+Shift+Space
 # (see ~/.config/tmux/tmux.conf). Type to filter (e.g. "3 mail", "nvim"),
 # Enter to jump there, Esc to cancel. The preview shows the window's contents.
+# Backspace with an empty query closes the highlighted window (with text in
+# the query it deletes a character as usual).
+# Windows running one of the OmarchyLand apps (jdf-<app>-cli) get a JF badge.
 # Windows running Claude Code show a cog while it works and an hourglass
 # while it waits for you (state comes from claude-tmux-state, run by hooks;
 # a finished turn with background shells still running counts as working).
@@ -41,6 +44,8 @@ sgr s_bright_b "$c_bright" 1
 sgr s_yellow "$c_yellow"
 sgr s_yellow_b "$c_yellow" 1
 sgr s_dim "$c_dim"
+# JF badge for the OmarchyLand apps (jdf-<app>-cli).
+sgr s_jf "$c_accent" 1
 
 # Claude Code state icons: a cog while it works, an hourglass when it is
 # waiting for you. Static on purpose: animating meant reloading the list (and
@@ -100,27 +105,30 @@ list() {
           s = ($4 == "waiting" && !($3 in busy)) ? 2 : ($4 == "working" || $4 == "waiting") ? 1 : 0
           if (s > st[k]) st[k] = s
         }
+        # OmarchyLand apps (~/Work/apps, jdf-<app>-cli): get the JF badge.
+        if (cmd ~ /^jdf-/) jf[k] = 1
         if (!seen[k "\t" cmd]++) p[k] = (k in p) ? p[k] ", " cmd : cmd
       }
-      END { for (k in p) print k "\t" p[k] "\t" (c[k] + 0) "\t" (st[k] + 0) }')
+      END { for (k in p) print k "\t" p[k] "\t" (c[k] + 0) "\t" (st[k] + 0) "\t" (jf[k] + 0) }')
 
   tmux list-windows -a -F '#{session_name}:#{window_index}	#{?session_attached,1,0}#{window_active}	#{window_name}	#{pane_current_path}' |
     awk -F'\t' -v procs="$procs" -v home="$HOME" -v only="$claude_only" \
         -v acc="$s_accent_b" -v prog="$s_bright_b" \
         -v name="$s_yellow" -v dir="$s_dim" \
         -v spin="$s_accent_b" -v wait="$s_yellow_b" \
-        -v working="$working" -v hourglass="$hourglass" '
+        -v working="$working" -v hourglass="$hourglass" -v jfs="$s_jf" '
       BEGIN {
         n = split(procs, l, "\n")
-        for (i = 1; i <= n; i++) { split(l[i], f, "\t"); p[f[1]] = f[2]; c[f[1]] = f[3]; st[f[1]] = f[4] }
+        for (i = 1; i <= n; i++) { split(l[i], f, "\t"); p[f[1]] = f[2]; c[f[1]] = f[3]; st[f[1]] = f[4]; jf[f[1]] = f[5] }
       }
       only && !c[$1] { next }
       {
         if (index($4, home) == 1) $4 = "~" substr($4, length(home) + 1)
         mark = ($2 == "11") ? "\033[" acc "m▶\033[0m" : " "
         icon = (st[$1] == 2) ? "\033[" wait "m" hourglass "\033[0m" : (st[$1] == 1) ? "\033[" spin "m" working "\033[0m" : " "
-        printf "%s\t%s %s \033[%sm%-9s\033[0m \033[%sm%-24.24s\033[0m \033[%sm%-22.22s\033[0m \033[%sm%s\033[0m\n",
-          $1, mark, icon, acc, $1, prog, p[$1], name, $3, dir, $4
+        badge = jf[$1] ? "\033[" jfs "mJF\033[0m" : "  "
+        printf "%s\t%s %s %s \033[%sm%-9s\033[0m \033[%sm%-24.24s\033[0m \033[%sm%-22.22s\033[0m \033[%sm%s\033[0m\n",
+          $1, mark, icon, badge, acc, $1, prog, p[$1], name, $3, dir, $4
       }'
 }
 
@@ -191,7 +199,7 @@ sock="${XDG_RUNTIME_DIR:-/tmp}/tmux-switch.$$.sock"
 reloader=$!
 trap 'kill $reloader 2>/dev/null; rm -f "$sock"' EXIT
 
-header='enter: switch   esc: cancel'
+header='enter: switch   bksp: close   esc: cancel'
 (( claude_only )) && header="claude sessions   $header"
 
 target=$(fzf <<<"$menu" \
@@ -201,6 +209,7 @@ target=$(fzf <<<"$menu" \
   --prompt='  ' --info=inline-right \
   --header="$header" \
   --bind="load:pos(${pos:-1})+unbind(load)" \
+  --bind="bspace:transform:[[ -n {q} ]] && echo backward-delete-char || echo 'execute-silent(tmux kill-window -t ={1})+reload(${self[*]} --list)'" \
   --preview="$0 --preview {1}" \
   --preview-window='down,60%,border-top' \
   --color="fg:$c_fg,bg:-1,hl:$c_accent,fg+:$c_bright,bg+:$c_sel,hl+:$c_accent:bold" \
