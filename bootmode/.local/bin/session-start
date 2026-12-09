@@ -1,0 +1,14 @@
+#!/bin/sh
+# What logging in starts (via the stowed hyprland.desktop): the terminal
+# session when `bootmode terminal` is set, otherwise Hyprland exactly as the
+# stock session entry runs it. Anything unexpected means Hyprland.
+
+state=${XDG_STATE_HOME:-$HOME/.local/state}/bootmode
+dir=$(dirname "$0")
+
+if [ "$(cat "$state" 2>/dev/null)" = terminal ] && [ -x "$dir/terminal-session" ]; then
+  exec "$dir/terminal-session"
+fi
+# Undo the terminal session's runtime masks if it was killed before it could.
+[ -x "$dir/terminal-session" ] && "$dir/terminal-session" --unmask
+exec /usr/bin/start-hyprland

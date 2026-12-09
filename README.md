@@ -36,6 +36,23 @@ real, and reports conflicts without stopping):
   key). Only these files are linked: `~/.claude` stays a real directory because it also holds
   credentials, history and transcripts. `~/.claude.json`, `themes/omarchy.json` (rewritten by
   `omarchy-theme-set-claude`) and `skills/` (AWS hook and Omarchy symlinks) stay out.
+- `bootmode` — choose what logging in starts: `bootmode terminal` (Ghostty fullscreen in
+  [cage](https://github.com/cage-kiosk/cage), no Hyprland), `bootmode desktop`, or `bootmode toggle`.
+  It then asks whether to log out or reboot into it (`--now` / `--reboot` / `--later` skip the question).
+  Stows a `~/.local/share/wayland-sessions/hyprland.desktop`, which uwsm reads before `/usr/share` when
+  Omarchy's login-session starts. That entry runs `session-start`, which reads the mode from
+  `~/.local/state/bootmode` (not in the repo) and runs `terminal-session` or plain `start-hyprland`. If the
+  scripts are missing, the entry still starts Hyprland. Terminal mode needs `cage` and `wlr-randr`
+  (`install.sh` warns if they're missing). To save battery, the terminal session also runtime-masks the
+  user services that only matter on the desktop (wallpaper, fcitx5, notifiers, Hyprland portal, sleep lock),
+  and unmasks them when it ends. Quitting Ghostty ends the session. A terminal session that dies
+  within 5s switches back to desktop mode; failing that, Ctrl+Alt+F2 at the login screen and run
+  `bootmode desktop`.
+  Terminal mode has its own Ghostty theme, `~/.local/share/bootmode/ghostty.conf`, layered over
+  the Omarchy theme so it stays readable with the backlight turned down: pure black, near-white text,
+  a light palette (including a readable grey for comments), a yellow cursor and selection,
+  `minimum-contrast = 7` so Neovim and other truecolour apps can't draw text too dark to read, and
+  font size 11. The desktop's Ghostty is unchanged.
 - `hypr` — Hyprland `bindings.lua` and `looknfeel.lua` (the rest of `~/.config/hypr` stays
   Omarchy-managed). `looknfeel.lua` drops gaps and gives only the focused window a 1px border
   and a soft glow, both in the active theme's `accent` read from `colors.toml` (theme switches

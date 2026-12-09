@@ -77,6 +77,12 @@ for p in "${packages[@]}"; do
   fi
   if out=$("${stow_cmd[@]}" "${mode[@]}" "$p" 2>&1); then
     [[ $p == keyd && ${#dry[@]} -eq 0 ]] && sudo keyd reload
+    # bootmode's terminal session needs these; desktop mode works without.
+    if [[ $p == bootmode ]]; then
+      missing=()
+      for bin in cage wlr-randr; do command -v "$bin" >/dev/null || missing+=("$bin"); done
+      ((${#missing[@]})) && echo "!! bootmode: terminal mode needs: omarchy pkg add ${missing[*]}" >&2
+    fi
     ok+=("$p")
     [[ -n ${dry[*]} ]] && grep -v 'simulation mode' <<<"$out" | sed "s/^/   $p: /"
   else

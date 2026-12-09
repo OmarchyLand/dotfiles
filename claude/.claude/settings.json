@@ -75,6 +75,15 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.local/bin/claude-session-sync --hook 2>/dev/null || true",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "SessionEnd": [
@@ -146,5 +155,6 @@
       "**Org-specific CLIs**: devbox (Nix-pinned toolchain shell/services runner), pnpm + turbo (workspace builds), uv (Python tooling runner), gh (GitHub CLI, already authenticated), linear.py (uv run scripting/linear/linear.py — Linear issue workflow), gha.py (uv run scripting/gha/gha.py — workflow index/check), sync.py (uv run scripting/s3_sync/sync.py — data upload), up.py/upbank.py (Up Bank webhook tooling)",
       "routine under scripting/, frontend/, devops/ prefixes within this repo is standard development activity"
     ]
-  }
+  },
+  "cleanupPeriodDays": 365
 }

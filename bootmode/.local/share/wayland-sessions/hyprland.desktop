@@ -1,0 +1,11 @@
+# Overrides /usr/share/wayland-sessions/hyprland.desktop, which Omarchy's
+# login-session (autologin and the greeter) starts through uwsm: uwsm finds it
+# here first. session-start runs Hyprland or the terminal session, as
+# `bootmode` chose. If session-start is missing (dotfiles moved, not stowed)
+# this still starts Hyprland, as the stock entry does.
+[Desktop Entry]
+Name=Hyprland
+Comment=Hyprland, or a terminal-only session when bootmode says so
+Exec=/bin/sh -c "if [ -x ~/.local/bin/session-start ]; then exec ~/.local/bin/session-start; fi; exec /usr/bin/start-hyprland"
+Type=Application
+DesktopNames=Hyprland

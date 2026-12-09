@@ -1,0 +1,97 @@
+#!/bin/bash
+# Terminal-only session: Ghostty fullscreen in cage instead of Hyprland.
+#
+# session-start (run by the stowed hyprland.desktop, which Omarchy's
+# login-session starts under uwsm as wayland-wm@hyprland.desktop.service) runs
+# this instead of Hyprland while `bootmode terminal` is set.
+#
+#   terminal-session          run cage (what session-start execs)
+#   terminal-session --inner  what runs inside cage: finish uwsm's startup,
+#                             scale the outputs, then exec Ghostty
+#
+# If the session ends within a few seconds (cage or Ghostty failed to start)
+# it switches back to desktop mode, so a broken setup can't trap every login
+# in a session that dies straight away.
+
+set -uo pipefail
+
+# User units that graphical-session.target (reached at `uwsm finalize`) would
+# start but that do nothing useful, or can't work, without Hyprland: wallpaper,
+# input method, desktop notifiers, the Hyprland portal, the Hyprland-only
+# lock-before-suspend hook. They're masked with --runtime (under /run, so a
+# reboot clears them too) for this session and unmasked when it ends;
+# session-start also unmasks them before starting Hyprland, in case this was
+# killed before it could. Kept running: pipewire, gnome-keyring, bt-agent,
+# protonmail-bridge (proton-mail-mcp needs it), the clock-resync timer.
+skip_units=(
+  owed.service
+  omarchy-fcitx5.service
+  omarchy-crash-watch.service
+  omarchy-migrate-notify.service
+  omarchy-sleep-lock.service
+  rencal-notifierd.service
+  xdg-desktop-portal-hyprland.service
+  'app-limine\x2drestore\x2dnotify@autostart.service'
+  app-org.gnome.SettingsDaemon.DiskUtilityNotify@autostart.service
+)
+
+unmask_skipped() {
+  systemctl --user unmask --runtime "${skip_units[@]}" >/dev/null 2>&1 || true
+}
+
+if [[ ${1:-} == --unmask ]]; then
+  unmask_skipped
+  exit 0
+fi
+
+if [[ ${1:-} == --inner ]]; then
+  # uwsm waits for the compositor to say it's up and to hand over
+  # WAYLAND_DISPLAY; cage won't, so its first client does.
+  uwsm finalize || true
+
+  # cage has no scale option. Match the scales from hypr/monitors.lua.
+  if command -v wlr-randr >/dev/null; then
+    while read -r output; do
+      case $output in
+        eDP-*) scale=1.5 ;;
+        *) scale=2 ;;
+      esac
+      wlr-randr --output "$output" --scale "$scale" || true
+    done < <(wlr-randr | awk '/^[^ ]/ { print $1 }')
+  fi
+
+  # A fresh process, not a window of some other Ghostty; no CSD title bar in
+  # a session with only one window. Ghostty's `command` (tmux-main) still runs.
+  # The bootmode theme (high contrast, for low brightness) loads after the
+  # Omarchy theme's config-file, so its colours win; `?` = skip if missing.
+  exec ghostty --gtk-single-instance=false --window-decoration=none \
+    --config-file="?${XDG_DATA_HOME:-$HOME/.local/share}/bootmode/ghostty.conf"
+fi
+
+fallback() {
+  unmask_skipped
+  echo "terminal-session: $1; switching back to desktop mode" >&2
+  "${0%/*}/bootmode" desktop --quiet
+  exit 1
+}
+
+command -v cage >/dev/null || fallback "cage is not installed"
+command -v ghostty >/dev/null || fallback "ghostty is not installed"
+
+# Before cage starts, so nothing has reached graphical-session.target yet;
+# --now also stops any already running.
+systemctl --user mask --runtime --now "${skip_units[@]}" >/dev/null 2>&1 || true
+
+start=$SECONDS
+# -d  no server-side decorations
+# -s  allow Ctrl+Alt+F<n> to switch VTs (a way out to a text console)
+# -m last  use only the most recently connected display (the external one
+#          when docked) rather than stretching Ghostty across all of them
+cage -d -s -m last -- "$0" --inner
+status=$?
+unmask_skipped
+
+if (( SECONDS - start < 5 )); then
+  fallback "the session ended after $((SECONDS - start))s (status $status)"
+fi
+exit "$status"

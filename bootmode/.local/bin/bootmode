@@ -1,0 +1,106 @@
+#!/bin/bash
+# Pick what logging in starts: the Hyprland desktop, or a terminal-only
+# session (Ghostty fullscreen in cage, see terminal-session).
+#
+#   bootmode                         show the current mode
+#   bootmode terminal|desktop|toggle set the mode, then ask whether to log
+#                                    out or reboot into it now
+#     --now      log out straight away (the greeter logs you into the new mode)
+#     --reboot   reboot straight away (autologin starts the new mode)
+#     --later    only set it; it applies at the next login
+#     --quiet    say nothing (implies --later)
+#
+# How: the bootmode stow package puts a hyprland.desktop in
+# ~/.local/share/wayland-sessions, which uwsm reads before /usr/share when
+# Omarchy's login-session (autologin and the greeter) starts the session. It
+# runs session-start, which reads the mode this writes to
+# ~/.local/state/bootmode: terminal runs terminal-session, anything else runs
+# Hyprland exactly as the stock entry does.
+#
+# Stuck? Ctrl+Alt+F2 at the login screen, log in, run `bootmode desktop`.
+
+set -euo pipefail
+
+state=${XDG_STATE_HOME:-$HOME/.local/state}/bootmode
+entry=${XDG_DATA_HOME:-$HOME/.local/share}/wayland-sessions/hyprland.desktop
+
+usage() {
+  sed -n '2,11s/^# \{0,1\}//p' "$0" >&2
+  exit "${1:-2}"
+}
+
+current() {
+  if [[ $(cat "$state" 2>/dev/null) == terminal ]]; then
+    echo terminal
+  else
+    echo desktop
+  fi
+}
+
+set_terminal() {
+  if ! grep -qF session-start "$entry" 2>/dev/null; then
+    echo "bootmode: $entry isn't the stowed session entry; run ./install.sh bootmode in your dotfiles" >&2
+    exit 1
+  fi
+  mkdir -p "${state%/*}"
+  echo terminal >"$state"
+}
+
+set_desktop() {
+  rm -f "$state"
+}
+
+in_hyprland() { [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; }
+
+log_out() {
+  if in_hyprland; then omarchy system logout; else uwsm stop; fi
+}
+
+reboot_now() {
+  if in_hyprland; then omarchy system reboot; else systemctl reboot; fi
+}
+
+mode="" when="" quiet=false
+for arg in "$@"; do
+  case $arg in
+    terminal | desktop | toggle) mode=$arg ;;
+    status) ;;
+    --now) when=now ;;
+    --reboot) when=reboot ;;
+    --later) when=later ;;
+    --quiet) quiet=true when=later ;;
+    -h | --help) usage 0 ;;
+    *) usage ;;
+  esac
+done
+
+if [[ -z $mode ]]; then
+  echo "$(current)"
+  exit 0
+fi
+
+if [[ $mode == toggle ]]; then
+  [[ $(current) == terminal ]] && mode=desktop || mode=terminal
+fi
+
+"set_$mode"
+$quiet || echo "Login now starts: $mode"
+
+if [[ -z $when ]]; then
+  if [[ -t 0 ]]; then
+    read -rp "Log out now, reboot, or later? [l/r/N] " answer
+    case ${answer,,} in
+      l*) when=now ;;
+      r*) when=reboot ;;
+      *) when=later ;;
+    esac
+  else
+    when=later
+  fi
+fi
+
+case $when in
+  now) log_out ;;
+  reboot) reboot_now ;;
+  later) $quiet || echo "Applies at your next login (bootmode $mode --now to switch now)." ;;
+esac
