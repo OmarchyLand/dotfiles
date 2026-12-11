@@ -1,0 +1,69 @@
+#!/bin/bash
+# Pick an Omarchy theme with fzf, previewing its screenshot and palette.
+#   theme-pick              open the picker, apply the chosen theme
+#   theme-pick --preview X  print the preview for theme folder X (used by fzf)
+
+set -euo pipefail
+
+USER_THEMES=~/.config/omarchy/themes
+SYS_THEMES=${OMARCHY_PATH:-/usr/share/omarchy}/themes
+
+theme_file() { # theme_file <folder> <relative path>: user copy first, then packaged
+  local d
+  for d in "$USER_THEMES/$1" "$SYS_THEMES/$1"; do
+    [[ -e $d/$2 ]] && { echo "$d/$2"; return; }
+  done
+  return 1
+}
+
+theme_image() {
+  theme_file "$1" preview.png && return
+  local d f
+  for d in "$USER_THEMES/$1/backgrounds" "$SYS_THEMES/$1/backgrounds"; do
+    for f in "$d"/*; do
+      [[ -f $f && $f =~ \.(png|jpe?g|webp)$ ]] && { echo "$f"; return; }
+    done
+  done
+  return 1
+}
+
+draw_image() { # draw_image <file> <cols> <rows>: text-block render, safe inside fzf
+  command -v chafa >/dev/null || { echo "(install chafa for a screenshot preview)"; return; }
+  chafa -f symbols -s "${2}x${3}" "$1"
+  echo
+}
+
+swatches() { # palette from colors.toml as coloured blocks
+  local colors
+  colors=$(theme_file "$1" colors.toml) || { echo "(no colors.toml)"; return; }
+  local name hex r g b
+  while IFS='=' read -r name hex; do
+    name=${name//[[:space:]]/} hex=${hex//[[:space:]\"]/}
+    [[ $hex =~ ^#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$ ]] || continue
+    r=$((16#${BASH_REMATCH[1]})) g=$((16#${BASH_REMATCH[2]})) b=$((16#${BASH_REMATCH[3]}))
+    printf '\e[48;2;%d;%d;%dm      \e[0m %-20s %s\n' "$r" "$g" "$b" "$name" "$hex"
+  done <"$colors"
+}
+
+if [[ ${1:-} == --preview ]]; then
+  folder=$2
+  cols=${FZF_PREVIEW_COLUMNS:-80} lines=${FZF_PREVIEW_LINES:-40}
+  if img=$(theme_image "$folder"); then
+    rows=$((cols * 9 / 32))                    # 16:9 image, cells ~2x taller than wide
+    ((rows > lines / 2)) && rows=$((lines / 2))
+    draw_image "$img" "$cols" "$rows"
+  fi
+  swatches "$folder"
+  exit
+fi
+
+current=$(omarchy-theme-current)
+choice=$(
+  omarchy-theme-list --folders |
+    while read -r f; do
+      printf '%s\t%s\n' "$f" "$(sed -E 's/(^|-)([a-z])/\1\u\2/g; s/-/ /g' <<<"$f")"
+    done |
+    fzf --delimiter='\t' --with-nth=2 --prompt='theme> ' --header="current: $current" \
+      --preview="$0 --preview {1}" --preview-window='right,65%,border-left'
+) || exit 0
+omarchy-theme-set "$(cut -f2 <<<"$choice")"

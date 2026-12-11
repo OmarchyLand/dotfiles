@@ -26,7 +26,7 @@ real, and reports conflicts without stopping):
 ## Packages
 
 - `bash` — `.bashrc` (layered on top of Omarchy's defaults) and `.bash_aliases`
-- `bin` — personal scripts in `~/.local/bin` (e.g. `reload-shells`, `ports` — explains what is listening on each port, `mem` — which apps are using memory, `battery` — battery saver: `,battery` / `,battery off` / `,battery status`, `apps` — `,,` fzf launcher for the `~/Work/apps` TUIs (`jdf-<app>-cli`), `mkpr` — `,pr` opens a pull request for the current branch with a Claude-written title and description, `plymouth-ghost` — installs the `plymouth` boot splash, see below)
+- `bin` — personal scripts in `~/.local/bin` (e.g. `reload-shells`, `ports` — explains what is listening on each port, `mem` — which apps are using memory, `battery` — battery saver: `,battery` / `,battery off` / `,battery status`, `apps` — `,,` fzf launcher for the `~/Work/apps` TUIs (`jdf-<app>-cli`), `keyring-unlock` — unlocks the GNOME keyring from the terminal (no GUI prompt); `bash/.bashrc` runs it in the first terminal after an autologin boot while the keyring is locked, `mkpr` — `,pr` opens a pull request for the current branch with a Claude-written title and description, `plymouth-ghost` — installs the `plymouth` boot splash, see below)
 - `jdf` — `~/.config/jdf/usage.toml`, settings for the key-usage logging in `~/Work/apps`
   (on/off, Amplitude region, user id, upload interval). The Amplitude API key is a secret and
   stays out of this public repo: it goes in `~/.config/jdf/amplitude.key`, a real file beside the

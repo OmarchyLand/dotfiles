@@ -49,3 +49,10 @@ __reload_check() {
 }
 PROMPT_COMMAND+=(__reload_check)
 export OLLAMA_HOST=192.168.68.59:11434
+
+# Unlock the GNOME keyring from the first terminal after an autologin boot
+if [[ $- == *i* ]] && busctl --user get-property org.freedesktop.secrets \
+     /org/freedesktop/secrets/collection/Default_5fkeyring \
+     org.freedesktop.Secret.Collection Locked 2>/dev/null | grep -q true; then
+  keyring-unlock
+fi

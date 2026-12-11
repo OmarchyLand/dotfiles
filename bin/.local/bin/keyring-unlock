@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Unlock the default GNOME keyring from the terminal (no GUI prompt)."""
+import getpass
+import sys
+
+from jeepney import DBusAddress, new_method_call
+from jeepney.io.blocking import open_dbus_connection
+from jeepney.wrappers import DBusErrorResponse, Properties, unwrap_msg
+
+BUS = "org.freedesktop.secrets"
+svc = DBusAddress("/org/freedesktop/secrets", bus_name=BUS,
+                  interface="org.freedesktop.Secret.Service")
+internal = svc.with_interface("org.gnome.keyring.InternalUnsupportedGuiltRiddenInterface")
+
+conn = open_dbus_connection(bus="SESSION")
+call = lambda msg: unwrap_msg(conn.send_and_get_reply(msg))
+
+coll = call(new_method_call(svc, "ReadAlias", "s", ("default",)))[0]
+if coll == "/":
+    sys.exit("keyring-unlock: no default keyring")
+coll_addr = DBusAddress(coll, bus_name=BUS, interface="org.freedesktop.Secret.Collection")
+is_locked = lambda: call(Properties(coll_addr).get("Locked"))[0][1]
+
+if not is_locked():
+    print("Keyring already unlocked.")
+    sys.exit(0)
+
+# "plain" session: the password goes over the local session bus, same as the GUI prompter
+session = call(new_method_call(svc, "OpenSession", "sv", ("plain", ("s", ""))))[1]
+
+for _ in range(3):
+    try:
+        pw = getpass.getpass("Keyring password: ")
+    except (EOFError, KeyboardInterrupt):
+        print()
+        sys.exit(1)
+    try:
+        call(new_method_call(internal, "UnlockWithMasterPassword", "o(oayays)",
+                             (coll, (session, b"", pw.encode(), "text/plain"))))
+    except DBusErrorResponse:
+        pass
+    if not is_locked():
+        print("Keyring unlocked.")
+        sys.exit(0)
+    print("Wrong password.")
+sys.exit(1)
