@@ -1,0 +1,12 @@
+#!/bin/bash
+# Launch Firefox in a throwaway profile: no extensions, no history, no
+# logins, stock settings. The profile is deleted when the window closes.
+# The system policy (/etc/firefox/policies/policies.json) still applies,
+# but it only sets prefs; it installs no extensions.
+# Shows in the app launcher as "Firefox (Vanilla)". Extra args (a URL) go to Firefox.
+
+profile=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/firefox-vanilla.XXXXXX")
+trap 'rm -rf "$profile"' EXIT
+
+# --no-remote: don't hand off to an already-running Firefox.
+firefox --no-remote --new-instance --profile "$profile" "$@"

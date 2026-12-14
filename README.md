@@ -14,7 +14,7 @@ stow -D bash     # remove the symlinks
 stow -R bash     # restow (after adding/removing files)
 ```
 
-Or stow everything at once (skips `plymouth`, stows `keyd` into `/etc/keyd` with sudo, creates the directories that must stay
+Or stow everything at once (skips `plymouth`, stows `keyd` into `/etc/keyd` and `firefox` into `/etc/firefox/policies` with sudo, creates the directories that must stay
 real, and reports conflicts without stopping):
 
 ```sh
@@ -26,7 +26,7 @@ real, and reports conflicts without stopping):
 ## Packages
 
 - `bash` — `.bashrc` (layered on top of Omarchy's defaults) and `.bash_aliases`
-- `bin` — personal scripts in `~/.local/bin` (e.g. `reload-shells`, `ports` — explains what is listening on each port, `mem` — which apps are using memory, `battery` — battery saver: `,battery` / `,battery off` / `,battery status`, `apps` — `,,` fzf launcher for the `~/Work/apps` TUIs (`jdf-<app>-cli`), `keyring-unlock` — unlocks the GNOME keyring from the terminal (no GUI prompt); `bash/.bashrc` runs it in the first terminal after an autologin boot while the keyring is locked, `mkpr` — `,pr` opens a pull request for the current branch with a Claude-written title and description, `plymouth-ghost` — installs the `plymouth` boot splash, see below)
+- `bin` — personal scripts in `~/.local/bin` (e.g. `reload-shells`, `ports` — explains what is listening on each port, `mem` — which apps are using memory, `battery` — battery saver: `,battery` / `,battery off` / `,battery status`, `apps` — `,,` fzf launcher for the `~/Work/apps` TUIs (`jdf-<app>-cli`), `keyring-unlock` — unlocks the GNOME keyring from the terminal (no GUI prompt); `bash/.bashrc` runs it in the first terminal after an autologin boot while the keyring is locked, `mkpr` — `,pr` opens a pull request for the current branch with a Claude-written title and description, `plymouth-ghost` — installs the `plymouth` boot splash, see below, `prism-install` — installs Prism Launcher (Minecraft) from the Arch repos; run by hand, `procon` — connects the Switch 2 Pro Controller over Bluetooth through [ns2pro-bridge](https://github.com/Cookiekira/ns2pro-bridge), which shows it to Steam/SDL as a wired controller; Linux can't pair Switch 2 controllers itself yet. The first run downloads the bridge to `~/.local/bin/ns2pro-bridge` (not in the repo; checksum-verified, `procon install` updates it). It runs as root and in the foreground. First time: unplug the cable, run `procon`, press the sync button on the top edge; after that `procon` and press Home. `procon forget` pairs a different controller)
 - `jdf` — `~/.config/jdf/usage.toml`, settings for the key-usage logging in `~/Work/apps`
   (on/off, Amplitude region, user id, upload interval). The Amplitude API key is a secret and
   stays out of this public repo: it goes in `~/.config/jdf/amplitude.key`, a real file beside the
@@ -122,3 +122,9 @@ real, and reports conflicts without stopping):
   reads `/etc/keyd/` as root, so `./install.sh keyd` stows it there with sudo
   (`/etc/keyd/default.conf` → this repo) and runs `sudo keyd reload`. keyd doesn't
   watch the file: after editing, run `sudo keyd reload`.
+- `firefox` — a system-wide Firefox policy (`/etc/firefox/policies/policies.json`,
+  stowed with sudo by `./install.sh firefox`). It locks `browser.fullscreen.autohide`
+  off so the tab strip stays visible when Hyprland opens Firefox fullscreen. Locked
+  prefs override user.js and about:config. This file replaces Omarchy's
+  `/usr/lib/firefox/distribution/policies.json`, so it repeats Omarchy's settings;
+  copy over anything new Omarchy adds there. Restart Firefox after changes.

@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# procon — use the Switch 2 Pro Controller over Bluetooth.
+#   procon            connect (installs the bridge first if it's missing)
+#   procon install    install or update ns2pro-bridge to the latest release
+#   procon forget     forget the paired controller, then pair a new one
+#   procon -- ARGS    pass ARGS straight to ns2pro-bridge (e.g. --log-level debug)
+#
+# Linux can't pair the Switch 2 controllers itself yet: they refuse normal
+# Bluetooth pairing, and the kernel's Switch 2 driver is USB only. ns2pro-bridge
+# (github.com/Cookiekira/ns2pro-bridge) talks to the controller over Bluetooth
+# LE and shows it as a virtual *wired* Pro Controller (USB/IP, vhci-hcd), so
+# Steam and SDL treat it like it's plugged in. It runs as root (it asks for your
+# password) and stays in the foreground: Ctrl+C disconnects.
+#
+# First time: unplug the USB cable, run `procon`, then press the small sync
+# button on the top edge. After that, run `procon` and press Home.
+set -euo pipefail
+
+repo=Cookiekira/ns2pro-bridge
+bin=$HOME/.local/bin/ns2pro-bridge
+
+install_bridge() {
+  local target=x86_64-unknown-linux-gnu
+  [[ $(uname -m) == aarch64 ]] && target=aarch64-unknown-linux-gnu
+  local asset=ns2pro-bridge-$target.tar.xz
+  local url=https://github.com/$repo/releases/latest/download/$asset
+  local tmp
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' RETURN
+
+  echo "procon: downloading $asset..."
+  curl -fsSL -o "$tmp/$asset" "$url"
+  curl -fsSL -o "$tmp/$asset.sha256" "$url.sha256"
+  (cd "$tmp" && sha256sum --quiet -c "$asset.sha256") ||
+    { echo "procon: checksum mismatch, not installing" >&2; return 1; }
+  tar xf "$tmp/$asset" -C "$tmp"
+  install -Dm755 "$tmp/ns2pro-bridge-$target/ns2pro-bridge" "$bin"
+  echo "procon: installed $("$bin" --version) to $bin"
+}
+
+case ${1:-} in
+  install) install_bridge; exit ;;
+  forget) shift; set -- --forget-device "$@" ;;
+  --) shift ;;
+  -h|--help) sed -n '2,16s/^# \{0,1\}//p' "$0"; exit 0 ;;
+  '') ;;
+  *) echo "procon: unknown command $1 (try --help)" >&2; exit 1 ;;
+esac
+
+[[ -x $bin ]] || install_bridge
+
+if ! omarchy-bluetooth-power is-on 2>/dev/null; then
+  echo "Turning Bluetooth on..." >&2
+  omarchy-bluetooth-power on
+fi
+
+if [[ -f /var/lib/ns2pro-bridge/controller-cache.json && " $* " != *" --forget-device "* ]]; then
+  echo "procon: press Home on the controller to connect. Ctrl+C disconnects."
+else
+  echo "procon: unplug the USB cable, then press the sync button on the controller's top edge."
+fi
+exec "$bin" "$@"

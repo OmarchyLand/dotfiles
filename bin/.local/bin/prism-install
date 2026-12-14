@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# prism-install — install Prism Launcher, the open-source Minecraft client
+# (sudo). Run it by hand; install.sh doesn't call it.
+#
+# Takes `prismlauncher` from Arch's extra repo. It doesn't install Java:
+# Prism downloads the right Java for each Minecraft version the first time an
+# instance launches. Sign in with a Microsoft account from the Accounts menu.
+set -euo pipefail
+
+if pacman -Q prismlauncher &>/dev/null; then
+  echo "prism-install: already installed ($(pacman -Q prismlauncher)); it updates with the system"
+  echo "  run 'sudo pacman -Syu' to upgrade it"
+  exit 0
+fi
+
+sudo pacman -S --needed prismlauncher
+
+echo "prism-install: done — open 'Prism Launcher' from the app launcher, or run prismlauncher"

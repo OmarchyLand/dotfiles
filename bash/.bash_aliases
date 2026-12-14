@@ -2,8 +2,9 @@ alias ,cl='clear'
 alias ,,='apps'
 alias ,c='claude'
 alias ,e='exit'
-alias ,tko='setsid -f bash -c '\''for s in 1 2 3 4; do tmux kill-session -t "=$s"; done'\'' >/dev/null 2>&1'
+alias ,tko='setsid -f tmux kill-server >/dev/null 2>&1'
 alias ,y="yazi"
+alias ,o='xdg-open'
 alias ,dot='(cd ~/Work/dotfiles && mkdir -p ~/.config/nvim/lua/plugins && for p in */; do p=${p%/}; [ "$p" = keyd ] && continue; stow -R "$p" && echo "linked $p"; done)'
 alias ,l='jdf-linear'
 alias ,w='jdf-web'
@@ -20,3 +21,5 @@ alias ,battery='battery'
 alias ,pr='mkpr'
 alias ,,s="sudo shutdown -P now"
 alias ,,t='theme-pick'
+# Granted: assume must be sourced so it can export AWS creds into this shell.
+alias assume='source assume'

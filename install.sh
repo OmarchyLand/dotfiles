@@ -75,6 +75,17 @@ for p in "${packages[@]}"; do
       fi
     fi
   fi
+  # Firefox reads /etc/firefox/policies/policies.json system-wide, and it
+  # REPLACES Omarchy's /usr/lib/firefox/distribution/policies.json, so ours
+  # carries Omarchy's settings too. Locked prefs there beat user.js, prefs.js
+  # and about:config. Restart Firefox to pick up changes.
+  if [[ $p == firefox ]]; then
+    stow_cmd=(stow -t /etc/firefox/policies)
+    if ((${#dry[@]} == 0)); then
+      sudo mkdir -p /etc/firefox/policies
+      stow_cmd=(sudo stow -d "$PWD" -t /etc/firefox/policies)
+    fi
+  fi
   if out=$("${stow_cmd[@]}" "${mode[@]}" "$p" 2>&1); then
     [[ $p == keyd && ${#dry[@]} -eq 0 ]] && sudo keyd reload
     # bootmode's terminal session needs these; desktop mode works without.
@@ -83,6 +94,9 @@ for p in "${packages[@]}"; do
       for bin in cage wlr-randr; do command -v "$bin" >/dev/null || missing+=("$bin"); done
       ((${#missing[@]})) && echo "!! bootmode: terminal mode needs: omarchy pkg add ${missing[*]}" >&2
     fi
+    # The assume alias in bash/.bash_aliases comes from Granted.
+    [[ $p == bash ]] && ! command -v assumego >/dev/null &&
+      echo "!! bash: 'assume' needs Granted: yay -S granted-bin" >&2
     ok+=("$p")
     [[ -n ${dry[*]} ]] && grep -v 'simulation mode' <<<"$out" | sed "s/^/   $p: /"
   else

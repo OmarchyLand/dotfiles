@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Name=Firefox (Vanilla)
+Comment=Firefox in a fresh throwaway profile with no extensions
+Exec=firefox-vanilla %U
+Icon=firefox
+Terminal=false
+Type=Application
+Categories=Network;WebBrowser;
+StartupWMClass=firefox
