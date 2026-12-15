@@ -23,3 +23,4 @@ alias ,,s="sudo shutdown -P now"
 alias ,,t='theme-pick'
 # Granted: assume must be sourced so it can export AWS creds into this shell.
 alias assume='source assume'
+alias ,d="devbox"
